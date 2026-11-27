@@ -1,0 +1,20 @@
+# Applied once by bootstrap/install.sh. Points Argo at the chart in the repo root,
+# which renders one Application per entry in values.yaml `services`.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/0xaa55h/infra.git
+    targetRevision: main
+    path: .
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

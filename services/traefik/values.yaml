@@ -1,0 +1,97 @@
+ports:
+  web:
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+          permanent: true
+
+api:
+  dashboard: true
+  insecure: false
+
+ingressRoute:
+  dashboard:
+    enabled: false
+
+tlsStore:
+  default:
+    defaultCertificate:
+      secretName: core-domain-tls
+
+ingressClass:
+  enabled: false
+
+providers:
+  kubernetesIngress:
+    enabled: false
+  kubernetesGateway:
+    enabled: true
+
+gateway:
+  listeners:
+    web:
+      port: 8000
+      protocol: HTTP
+      namespacePolicy:
+        from: All
+
+    websecure:
+      port: 8443
+      protocol: HTTPS
+      namespacePolicy:
+        from: All
+      mode: Terminate
+      certificateRefs:
+      - name: core-domain-tls
+
+extraObjects:
+  - apiVersion: gateway.networking.k8s.io/v1
+    kind: HTTPRoute
+    metadata:
+      name: traefik-dashboard
+      namespace: networking
+    spec:
+      parentRefs:
+        - name: traefik-gateway
+          sectionName: websecure
+      hostnames:
+        - traefik.{{ .Values.global.baseDomain }}
+      rules:
+        - backendRefs:
+            - group: traefik.io
+              kind: TraefikService
+              name: api@internal
+  - apiVersion: gateway.networking.k8s.io/v1
+    kind: HTTPRoute
+    metadata:
+      name: argocd
+      namespace: argocd
+    spec:
+      parentRefs:
+        - name: traefik-gateway
+          namespace: networking
+          sectionName: websecure
+      hostnames:
+        - argocd.{{ .Values.global.baseDomain }}
+      rules:
+        - backendRefs:
+            - name: argocd-server
+              port: 80
+  - apiVersion: gateway.networking.k8s.io/v1
+    kind: HTTPRoute
+    metadata:
+      name: openbao
+      namespace: openbao
+    spec:
+      parentRefs:
+        - name: traefik-gateway
+          namespace: networking
+          sectionName: websecure
+      hostnames:
+        - openbao.{{ .Values.global.baseDomain }}
+      rules:
+        - backendRefs:
+            - name: openbao
+              port: 8200

@@ -1,0 +1,15 @@
+.DS_Store
+.bzr/
+.bzrignore
+.hg/
+.hgignore
+*.swp
+*.bak
+*.tmp
+*.orig
+*~
+# Various IDEs
+.project
+.idea/
+*.tmproj
+.vscode/

@@ -1,0 +1,88 @@
+crds:
+  enabled: true
+  keep: true
+
+# cert-manager renders each item with `tpl`, so items must be strings.
+extraObjects:
+  - |
+    {{- if eq .Values.global.environment "local" }}
+    # local: no public DNS / Cloudflare token. Self-signed root CA -> CA issuer,
+    # so you trust one CA (ca.crt of Secret networking/local-root-ca) once.
+    apiVersion: cert-manager.io/v1
+    kind: ClusterIssuer
+    metadata:
+      name: selfsigned-bootstrap
+      annotations:
+        # after wave 0 (Deployments incl. webhook) is healthy
+        argocd.argoproj.io/sync-wave: "1"
+    spec:
+      selfSigned: {}
+    ---
+    # Lives in the cluster resource namespace (= cert-manager's, networking),
+    # where ClusterIssuers look up their Secrets.
+    apiVersion: cert-manager.io/v1
+    kind: Certificate
+    metadata:
+      name: local-root-ca
+      annotations:
+        argocd.argoproj.io/sync-wave: "1"
+    spec:
+      isCA: true
+      commonName: {{ .Values.global.baseDomain }} local root CA
+      secretName: local-root-ca
+      duration: 87600h # 10y
+      privateKey:
+        algorithm: ECDSA
+        size: 256
+      issuerRef:
+        name: selfsigned-bootstrap
+        kind: ClusterIssuer
+    ---
+    apiVersion: cert-manager.io/v1
+    kind: ClusterIssuer
+    metadata:
+      name: networking-issuer
+      annotations:
+        # after the CA Secret exists
+        argocd.argoproj.io/sync-wave: "2"
+    spec:
+      ca:
+        secretName: local-root-ca
+    {{- else }}
+    apiVersion: cert-manager.io/v1
+    kind: ClusterIssuer
+    metadata:
+      name: networking-issuer
+      annotations:
+        # after wave 0 (Deployments incl. webhook) is healthy
+        argocd.argoproj.io/sync-wave: "1"
+    spec:
+      acme:
+        server: https://acme-v02.api.letsencrypt.org/directory
+        privateKeySecretRef:
+          name: networking-issuer-account-key
+        solvers:
+          - dns01:
+              cloudflare:
+                apiTokenSecretRef:
+                  name: cloudflare-api-token-secret
+                  key: api-token
+    {{- end }}
+    ---
+    apiVersion: cert-manager.io/v1
+    kind: Certificate
+    metadata:
+      name: core-domain-cert
+      annotations:
+        # after networking-issuer (wave 1 acme / wave 2 local CA)
+        argocd.argoproj.io/sync-wave: "2"
+    spec:
+      secretName: core-domain-tls
+      dnsNames:
+        - "{{ .Values.global.baseDomain }}"
+        - "*.{{ .Values.global.baseDomain }}"
+        - "*.apps.{{ .Values.global.baseDomain }}"
+        - "*.svc.{{ .Values.global.baseDomain }}"
+      issuerRef:
+        name: networking-issuer
+        kind: ClusterIssuer

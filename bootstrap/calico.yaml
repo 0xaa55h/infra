@@ -1,0 +1,27 @@
+# Calico CRDs are NOT installed here: the CRD chart is ~3.5MB, and Helm's release Secret
+# (which helm-controller uses) is capped at 1MiB. install.sh applies them with
+# `helm template | kubectl apply --server-side`, as the chart's README recommends.
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: calico
+  namespace: kube-system
+spec:
+  bootstrap: true
+  repo: https://docs.tigera.io/calico/charts
+  chart: tigera-operator
+  version: v3.33.0
+  targetNamespace: tigera-operator
+  createNamespace: true
+  valuesContent: |-
+    installation:
+      cni:
+        type: Calico
+      calicoNetwork:
+        # k3s cluster-cidr default; Calico's own default (192.168.0.0/16) would mismatch
+        containerIPForwarding: Enabled
+        ipPools:
+          - cidr: 10.42.0.0/16
+            encapsulation: VXLANCrossSubnet
+            natOutgoing: Enabled
+            nodeSelector: all()

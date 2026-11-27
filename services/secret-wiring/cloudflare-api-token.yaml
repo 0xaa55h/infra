@@ -1,0 +1,18 @@
+# Consumed by the cert-manager ClusterIssuer; must live in cert-manager's namespace.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: cloudflare-api-token
+  namespace: networking
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: openbao
+  target:
+    name: cloudflare-api-token-secret
+  data:
+    - secretKey: api-token
+      remoteRef:
+        key: cloudflare
+        property: api-token

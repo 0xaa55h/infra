@@ -1,0 +1,65 @@
+{{- range $name, $app := .Values.services }}
+{{- if ne $app.enabled false }}
+{{- $global := mustMergeOverwrite (deepCopy ($.Values.global | default dict)) ($app.global | default dict) }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ $name }}
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: {{ $app.wave | default 0 | quote }}
+    {{- if $app.waitForReady }}
+    infra/wait-for-ready: "true"
+    {{- end }}
+  {{- if not $app.noFinalizer }}
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  {{- end }}
+spec:
+  project: default
+  {{- if $app.path }}
+  # Plain manifests from a git repo (this one unless repoURL/version are set)
+  source:
+    repoURL: {{ $app.repoURL | default $.Values.repoURL }}
+    targetRevision: {{ $app.version | default $.Values.targetRevision }}
+    path: {{ $app.path }}
+    directory:
+      recurse: true
+  {{- else }}
+  sources:
+    - repoURL: {{ $app.helmRepo }}
+      chart: {{ $app.chart }}
+      targetRevision: {{ $app.version }}
+      helm:
+        releaseName: {{ $name }}
+        ignoreMissingValueFiles: true
+        valueFiles:
+          - $values/{{ $app.values | default "services" }}/{{ $name }}/values.yaml
+        {{- with $global }}
+        valuesObject:
+          global:
+            {{- toYaml . | nindent 12 }}
+        {{- end }}
+    - repoURL: {{ $.Values.repoURL }}
+      targetRevision: {{ $.Values.targetRevision }}
+      ref: values
+  {{- end }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ $app.namespace }}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+{{- end }}
+{{- end }}
