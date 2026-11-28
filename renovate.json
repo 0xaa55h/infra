@@ -1,0 +1,44 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended"
+  ],
+  "labels": [
+    "dependencies"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Helm charts in root values.yaml services (helmRepo/chart/version)",
+      "managerFilePatterns": [
+        "/^values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "helmRepo: (?<registryUrl>\\S+)\\n(?:    [\\w-]+: .*\\n)*?    chart: (?<depName>\\S+)\\n(?:    [\\w-]+: .*\\n)*?    version: (?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "helm"
+    },
+    {
+      "customType": "regex",
+      "description": "Git-sourced manifests in root values.yaml services (repoURL/version)",
+      "managerFilePatterns": [
+        "/^values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "repoURL: https://github\\.com/(?<depName>[^/\\s]+/[^/\\s]+?)(?:\\.git)?\\n(?:    [\\w-]+: .*\\n)*?    version: (?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "github-tags"
+    },
+    {
+      "customType": "regex",
+      "description": "k3s HelmChart (Calico tigera-operator) in bootstrap/",
+      "managerFilePatterns": [
+        "/^bootstrap/.+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "repo: (?<registryUrl>\\S+)\\n\\s+chart: (?<depName>\\S+)\\n\\s+version: (?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "helm"
+    }
+  ]
+}
