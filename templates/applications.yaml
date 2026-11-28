@@ -19,13 +19,22 @@ metadata:
 spec:
   project: default
   {{- if $app.path }}
-  # Plain manifests from a git repo (this one unless repoURL/version are set)
   source:
     repoURL: {{ $app.repoURL | default $.Values.repoURL }}
     targetRevision: {{ $app.version | default $.Values.targetRevision }}
     path: {{ $app.path }}
+    {{- if $app.helmPath }}
+    helm:
+      releaseName: {{ $name }}
+      {{- with $global }}
+      valuesObject:
+        global:
+          {{- toYaml . | nindent 10 }}
+      {{- end }}
+    {{- else }}
     directory:
       recurse: true
+    {{- end }}
   {{- else }}
   sources:
     - repoURL: {{ $app.helmRepo }}

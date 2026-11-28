@@ -25,7 +25,6 @@ services:
     chart: external-secrets
     version: 2.15.0
     waitForReady: true
-  # Upstream standard-channel CRDs; version matches what the traefik chart targets.
   gateway-api:
     wave: -3
     namespace: networking
@@ -47,8 +46,8 @@ services:
     chart: traefik
     version: 43.0.0
     waitForReady: true
-  # Wave -4: after ESO CRDs (-5), before cert-manager (-2) whose Certificate needs the Cloudflare token.
   secret-wiring:
     wave: -4
     namespace: networking
     path: services/secret-wiring
+    helmPath: true

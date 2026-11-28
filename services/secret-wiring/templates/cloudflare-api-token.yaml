@@ -1,4 +1,4 @@
-# Consumed by the cert-manager ClusterIssuer; must live in cert-manager's namespace.
+{{- if ne .Values.global.environment "local" }}
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
@@ -16,3 +16,4 @@ spec:
       remoteRef:
         key: cloudflare
         property: api-token
+{{- end }}
