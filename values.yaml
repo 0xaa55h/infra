@@ -46,6 +46,13 @@ services:
     chart: traefik
     version: 43.0.0
     waitForReady: true
+  longhorn:
+    wave: -2
+    helmRepo: https://charts.longhorn.io
+    namespace: longhorn-system
+    chart: longhorn
+    version: 1.13.0
+
   secret-wiring:
     wave: -4
     namespace: networking
