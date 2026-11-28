@@ -1,7 +1,7 @@
 repoURL: https://github.com/0xaa55h/infra.git
 targetRevision: main
 global:
-  baseDomain: infra.local
+  baseDomain: infra.localhost
   environment: local
 
 services:
