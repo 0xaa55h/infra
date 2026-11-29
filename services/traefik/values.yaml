@@ -90,7 +90,7 @@ extraObjects:
           namespace: networking
           sectionName: websecure
       hostnames:
-        - openbao.{{ .Values.global.baseDomain }}
+        - openbao.svc.{{ .Values.global.baseDomain }}
       rules:
         - backendRefs:
             - name: openbao

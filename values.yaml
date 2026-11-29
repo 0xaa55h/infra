@@ -12,6 +12,12 @@ services:
     chart: argo-cd
     version: 10.20.0
     noFinalizer: true
+  longhorn:
+    wave: -7
+    helmRepo: https://charts.longhorn.io
+    namespace: longhorn-system
+    chart: longhorn
+    version: 1.13.0
   openbao:
     wave: -5
     namespace: openbao
@@ -25,6 +31,18 @@ services:
     chart: external-secrets
     version: 2.15.0
     waitForReady: true
+  secret-wiring:
+    wave: -4
+    namespace: networking
+    path: services/secret-wiring
+    helmPath: true
+  cnpg:
+    wave: -4
+    namespace: cnpg
+    repoURL: https://cloudnative-pg.github.io/charts
+    chartName: cloudnative-pg
+    waitForReady: true
+    version: 0.29.2
   gateway-api:
     wave: -3
     namespace: networking
@@ -46,15 +64,10 @@ services:
     chart: traefik
     version: 43.0.0
     waitForReady: true
-  longhorn:
-    wave: -2
-    helmRepo: https://charts.longhorn.io
-    namespace: longhorn-system
-    chart: longhorn
-    version: 1.13.0
-
-  secret-wiring:
-    wave: -4
-    namespace: networking
-    path: services/secret-wiring
-    helmPath: true
+  authentik:
+    wave: -1
+    helmRepo: https://charts.goauthentik.io
+    namespace: authentik
+    chart: authentik
+    waitForReady: true
+    version: 2026.8.7
