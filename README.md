@@ -89,13 +89,13 @@ kubectl -n networking get secret local-root-ca -o jsonpath='{.data.ca\.crt}' | b
 sudo trust anchor infra-localhost-ca.crt
 ```
 
-## CI
+## Secrets
 
-`.github/workflows/validate.yaml` runs on every PR and push to `main`:
+List of secrets in OpenBao required to operate.
+- `secret/cloudflare api-token` - Only for production use. Cloudflare certificate zone key.
+- `secret/authentik secret-key` - Authentik secret key (signs cookies/tokens). Generate with `openssl rand -base64 60 | tr -d '\n'`; changing it logs everyone out.
+- `secret/authentik postgresql-password` - Password for the `authentik` role in the CNPG `authentik-postgresql` cluster.
 
-- `yamllint` + `shellcheck`
-- `ci/validate-root.sh`: lint and render the root chart, fail on Applications with empty `repoURL`/`chart`/`targetRevision`/`path`, kubeconform the output
-- `ci/render-services.sh`: render each service's upstream chart with `services/<name>/values.yaml` + `global` like Argo CD does, then kubeconform it
-- `gitleaks` over full history
-
-Run locally (needs `helm`, `yq`, `kubeconform`): `ci/validate-root.sh && ci/render-services.sh [service...]`
+> [!NOTE]
+> `bao kv put` replaces the whole entry, so write both Authentik keys at once:
+> `bao kv put secret/authentik secret-key=<key> postgresql-password=<password>`
