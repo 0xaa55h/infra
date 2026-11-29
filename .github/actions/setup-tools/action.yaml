@@ -1,0 +1,16 @@
+name: setup-tools
+description: Install helm, kubeconform and yq (versions come from the calling workflow's env)
+
+runs:
+  using: composite
+  steps:
+    - uses: azure/setup-helm@v5
+      with:
+        version: ${{ env.HELM_VERSION }}
+    - name: Install kubeconform + yq
+      shell: bash
+      run: |
+        curl -sSfL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+          | sudo tar xz -C /usr/local/bin kubeconform
+        sudo curl -sSfLo /usr/local/bin/yq "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_amd64"
+        sudo chmod +x /usr/local/bin/yq

@@ -88,3 +88,14 @@ Since in local setup it uses self-signed certificate, you might need to manually
 kubectl -n networking get secret local-root-ca -o jsonpath='{.data.ca\.crt}' | base64 -d > infra-localhost-ca.crt
 sudo trust anchor infra-localhost-ca.crt
 ```
+
+## CI
+
+`.github/workflows/validate.yaml` runs on every PR and push to `main`:
+
+- `yamllint` + `shellcheck`
+- `ci/validate-root.sh`: lint and render the root chart, fail on Applications with empty `repoURL`/`chart`/`targetRevision`/`path`, kubeconform the output
+- `ci/render-services.sh`: render each service's upstream chart with `services/<name>/values.yaml` + `global` like Argo CD does, then kubeconform it
+- `gitleaks` over full history
+
+Run locally (needs `helm`, `yq`, `kubeconform`): `ci/validate-root.sh && ci/render-services.sh [service...]`
