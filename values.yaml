@@ -10,7 +10,7 @@ services:
     namespace: argocd
     helmRepo: https://argoproj.github.io/argo-helm
     chart: argo-cd
-    version: 10.20.0
+    version: 10.20.4
     noFinalizer: true
   openbao:
     wave: -5
