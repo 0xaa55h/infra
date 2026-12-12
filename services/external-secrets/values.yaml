@@ -1,6 +1,6 @@
 bitwarden:
-  organizationId: ""
-  projectId: ""
+  organizationId: "734f16f7-ec5f-4daa-88cd-b51c0085cf3d"
+  projectId: "a23a9684-c20a-4420-884a-b51e00a732cf"
   apiURL: https://api.bitwarden.com
   identityURL: https://identity.bitwarden.com
 
