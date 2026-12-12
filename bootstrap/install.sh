@@ -2,7 +2,7 @@
 # One-time cluster bootstrap. After this, everything is GitOps: push to git, Argo syncs.
 #
 # Prereq: k3s installed without flannel/traefik (see README), kubeconfig pointing at it.
-# Usage:  EXPECTED_CONTEXT=<kube-context> [BWS_ACCESS_TOKEN=<token>] bootstrap/install.sh
+# Usage:  EXPECTED_CONTEXT=<kube-context> [BWS_ACCESS_TOKEN=<token>] [VALUES_FILE=values.prod.yaml] bootstrap/install.sh
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -11,6 +11,12 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ctx="$(kubectl config current-context)"
 if [[ "$ctx" != "$EXPECTED_CONTEXT" ]]; then
   echo "current context is '$ctx', expected '$EXPECTED_CONTEXT'. aborting." >&2
+  exit 1
+fi
+
+# Fail before the slow steps, not at step 4 (bootstrap/apply-root.sh).
+if [[ -n "${VALUES_FILE:-}" && ! -f "$VALUES_FILE" ]]; then
+  echo "VALUES_FILE '$VALUES_FILE' not found. aborting." >&2
   exit 1
 fi
 
@@ -50,8 +56,8 @@ helm upgrade --install argocd argo-cd \
 echo "==> 3/4 Bitwarden access token"
 "$ROOT/bootstrap/bitwarden-token.sh"
 
-echo "==> 4/4 root Application"
-kubectl apply -f "$ROOT/bootstrap/root.yaml"
+echo "==> 4/4 root Application${VALUES_FILE:+ (values: $VALUES_FILE)}"
+"$ROOT/bootstrap/apply-root.sh"
 
 echo
 echo "done. admin password:"

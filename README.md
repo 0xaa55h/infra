@@ -19,8 +19,22 @@ otherwise the dependent apps stay unsynced. Then run the bootstrap script:
 ```shell
 # EXPECTED_CONTEXT is a check variable which checks if kubectl is using correct context. Make sure you've setup your Kubeconfig correctly!
 # BWS_ACCESS_TOKEN is optional; the script prompts for it (hidden input) when unset.
+# VALUES_FILE is optional; see "Environment values" below.
 EXPECTED_CONTEXT=<ctx> bootstrap/install.sh
 ```
+
+### Environment values
+
+Per-environment overrides that stay out of git (e.g. `values.prod.yaml` on the server, gitignored) are embedded into the
+root Application as `spec.source.helm.values` and merged over `values.yaml`. Maps merge key by key; lists (e.g.
+`rbac.users`) are replaced whole, so list every entry.
+
+```shell
+VALUES_FILE=values.prod.yaml EXPECTED_CONTEXT=<ctx> bootstrap/install.sh   # first install
+VALUES_FILE=values.prod.yaml bootstrap/apply-root.sh                       # after editing the file
+```
+
+Run `apply-root.sh` with the same `VALUES_FILE` every time: without it, the embedded values are removed.
 
 > [!NOTE]
 > **What does the script do?**

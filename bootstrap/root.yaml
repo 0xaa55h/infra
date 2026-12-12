@@ -1,4 +1,5 @@
-# Applied once by bootstrap/install.sh. Points Argo at the chart in the repo root,
+# Applied by bootstrap/apply-root.sh (from install.sh), which can add an untracked values file as helm.values.
+# Points Argo at the chart in the repo root,
 # which renders one Application per entry in values.yaml `services`.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
