@@ -23,11 +23,19 @@
 {{- fail (printf "sso.sources: unsupported source %q (allowed: github, google)" .) }}
 {{- end }}
 {{- end }}
-{{- $fa := (.Values.sso | default dict).forwardAuth | default dict }}
+{{- $sso := .Values.sso | default dict }}
+{{- $ssoHost := $sso.host | default (printf "id.%s" .Values.global.baseDomain) }}
+{{- $fa := $sso.forwardAuth | default dict }}
+{{- range $fa.allowedGroups | default list }}
+{{- if not (has . $groupNames) }}
+{{- fail (printf "sso.forwardAuth.allowedGroups: unknown group %q (not in rbac.groups)" .) }}
+{{- end }}
+{{- end }}
 {{- $forwardAuth := dict
-      "external_host" (printf "https://%s" ($fa.host | default (printf "id.%s" .Values.global.baseDomain)))
-      "cookie_domain" ($fa.cookieDomain | default .Values.global.baseDomain) }}
-{{- $tfvars := dict "groups" $groups "users" $users "oauth_sources" $sources "forward_auth" $forwardAuth }}
+      "external_host" (printf "https://%s" $ssoHost)
+      "cookie_domain" ($fa.cookieDomain | default .Values.global.baseDomain)
+      "allowed_groups" ($fa.allowedGroups | default list) }}
+{{- $tfvars := dict "groups" $groups "users" $users "oauth_sources" $sources "forward_auth" $forwardAuth "argocd_url" (printf "https://argocd.%s" .Values.global.baseDomain) }}
 {{- $labels := dict "app.kubernetes.io/managed-by" .Release.Service "app.kubernetes.io/part-of" "authentik" "app.kubernetes.io/component" "rbac-terraform" }}
 ---
 apiVersion: v1

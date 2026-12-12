@@ -11,6 +11,12 @@ extraObjects:
       hostnames:
         - longhorn.svc.{{ .Values.global.baseDomain }}
       rules:
-        - backendRefs:
+        - filters:
+            - type: ExtensionRef
+              extensionRef:
+                group: traefik.io
+                kind: Middleware
+                name: longhorn-authentik  # values.yaml services.longhorn.forwardAuth
+          backendRefs:
             - name: longhorn-frontend
               port: 80

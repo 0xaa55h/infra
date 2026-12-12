@@ -1,5 +1,8 @@
 {{- range $name, $app := .Values.services }}
 {{- if ne $app.enabled false }}
+{{- if and $app.path (or $app.forwardAuth $app.helmValues) }}
+{{- fail (printf "services.%s: forwardAuth/helmValues are only supported for helmRepo services (for app charts, add lib/authentik-forward-auth as a dependency)" $name) }}
+{{- end }}
 {{- $global := mustMergeOverwrite (deepCopy ($.Values.global | default dict)) ($app.global | default dict) }}
 {{- $local := dict "global" $global }}
 {{- range $key := $app.inject | default list }}
@@ -46,10 +49,16 @@ spec:
         ignoreMissingValueFiles: true
         valueFiles:
           - $values/{{ $app.values | default "services" }}/{{ $name }}/values.yaml
+        {{- $inline := dict }}
+        {{- with $app.helmValues }}
+        {{- $inline = tpl (toYaml .) $ | fromYaml }}
+        {{- end }}
         {{- with $global }}
+        {{- $inline = mustMergeOverwrite $inline (dict "global" .) }}
+        {{- end }}
+        {{- with $inline }}
         valuesObject:
-          global:
-            {{- toYaml . | nindent 12 }}
+          {{- toYaml . | nindent 10 }}
         {{- end }}
     - repoURL: {{ $.Values.repoURL }}
       targetRevision: {{ $.Values.targetRevision }}
@@ -63,6 +72,14 @@ spec:
         releaseName: {{ $name }}-local
         valuesObject:
           {{- toYaml $local | nindent 10 }}
+    {{- end }}
+    {{- if $app.forwardAuth }}
+    # Traefik Middleware "<name>-authentik" in this namespace; HTTPRoutes opt in with an ExtensionRef filter.
+    - repoURL: {{ $.Values.repoURL }}
+      targetRevision: {{ $.Values.targetRevision }}
+      path: lib/authentik-forward-auth
+      helm:
+        releaseName: {{ $name }}
     {{- end }}
   {{- end }}
   destination:

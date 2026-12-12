@@ -11,6 +11,9 @@ cd "$ROOT"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
+# The root chart builds each Application's valuesObject (merged global + tpl'd helmValues); reuse it as is.
+helm template infra . >"$work/root.yaml"
+
 self_repo="$(yq '.repoURL' values.yaml)"
 
 if [[ $# -gt 0 ]]; then
@@ -35,7 +38,8 @@ for name in "${names[@]}"; do
   manifest="$work/$name.yaml"
   # Argo CD passes valuesObject as an extra values file (deep-merged), not --set (which would replace .global).
   global_values="$work/$name-global.yaml"
-  yq "{\"global\": ((.global // {}) * (.services.\"$name\".global // {}))}" values.yaml >"$global_values"
+  NAME="$name" yq 'select(.kind == "Application" and .metadata.name == strenv(NAME))
+      | (.spec.sources[0].helm.valuesObject // {})' "$work/root.yaml" >"$global_values"
   # Repo-local charts additionally get the root keys listed in `inject` (mirrors templates/applications.yaml).
   local_values="$work/$name-local.yaml"
   yq ". as \$root | {\"global\": ((.global // {}) * (.services.\"$name\".global // {}))}
@@ -73,6 +77,11 @@ for name in "${names[@]}"; do
       if [[ "$(get localChart)" == "true" ]]; then
         echo "    local ${values_dir:-services}/$name"
         helm template "$name-local" "${values_dir:-services}/$name" -n "$ns" -f "$local_values" >>"$manifest"
+      fi
+      if [[ "$(get forwardAuth)" == "true" ]]; then
+        echo "    local lib/authentik-forward-auth"
+        echo "---" >>"$manifest"
+        helm template "$name" lib/authentik-forward-auth -n "$ns" >>"$manifest"
       fi
     fi
     kc "$manifest"

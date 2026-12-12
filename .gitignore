@@ -13,3 +13,4 @@
 .idea/
 *.tmproj
 .vscode/
+values.prod.yaml

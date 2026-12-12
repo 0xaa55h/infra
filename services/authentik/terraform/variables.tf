@@ -61,7 +61,13 @@ variable "google_client_secret" {
 variable "forward_auth" {
   description = "Domain-mode forward auth: public authentik URL and the cookie domain it covers."
   type = object({
-    external_host = string
-    cookie_domain = string
+    external_host  = string
+    cookie_domain  = string
+    allowed_groups = optional(list(string), [])
   })
+}
+
+variable "argocd_url" {
+  description = "Public Argo CD URL (no trailing slash), used for the OIDC redirect URIs."
+  type        = string
 }

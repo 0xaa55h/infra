@@ -96,7 +96,7 @@ Authentik can offer GitHub and Google as login sources. Users link them to their
 **User settings → Connected services**, after which the button on the login page signs them in. Unlinked GitHub/Google
 accounts are rejected: there is no enrollment flow and accounts are never matched by email or username.
 
-1. Create the OAuth app with callback URL `https://auth.svc.<baseDomain>/source/oauth/callback/<source>/`:
+1. Create the OAuth app with callback URL `https://<sso.host>/source/oauth/callback/<source>/`:
    - GitHub: *Settings → Developer settings → OAuth Apps*, callback `.../callback/github/`.
    - Google: *Google Cloud console → APIs & Services → Credentials → OAuth client ID* (type *Web application*), redirect URI `.../callback/google/`.
 2. Add `authentik-<source>-client-id` and `authentik-<source>-client-secret` to Bitwarden (see [Secrets](#2-required-secrets)).
@@ -110,7 +110,7 @@ accounts are rejected: there is no enrollment flow and accounts are never matche
 ## Kubernetes OIDC client
 
 Authentik has an OIDC application `kubernetes` (public client, for [kubelogin](https://github.com/int128/kubelogin)) with issuer
-`https://auth.svc.<baseDomain>/application/o/kubernetes/`. Its tokens carry `preferred_username` and `groups`, which
+`https://<sso.host>/application/o/kubernetes/`. Its tokens carry `preferred_username` and `groups`, which
 `services/cluster-rbac` binds as `oidc:<name>`.
 
 
@@ -118,7 +118,7 @@ Authentik has an OIDC application `kubernetes` (public client, for [kubelogin](h
 
 Domain-mode forward auth: one authentik proxy provider (`forward-auth`, attached to the embedded outpost) covers every
 host under `sso.forwardAuth.cookieDomain` (default `<baseDomain>`). Unauthenticated requests are redirected to
-`sso.forwardAuth.host` (default `id.<baseDomain>`) and sent back to the original URL after login.
+`sso.host` (default `id.<baseDomain>`) and sent back to the original URL after login.
 
 Add `lib/authentik-forward-auth` as a dependency of the app chart. It creates a Traefik `Middleware` named
 `<release>-authentik` in the release namespace (Gateway API `ExtensionRef` filters can't cross namespaces):
@@ -140,3 +140,37 @@ filters:
 Only routes with the filter are protected; the same app can have public routes without it. Apps reading
 `X-authentik-*` headers must only be reachable through protected routes: a public route to the same backend would
 let clients send those headers themselves.
+
+By default any authentik user passes. Restrict all protected apps to groups from `rbac.groups`:
+
+```yaml
+sso:
+  forwardAuth:
+    allowedGroups: [admins]
+```
+
+Others get "access denied" from authentik. The list applies to every protected app; per-app groups would need a
+separate single-app provider.
+
+To protect an upstream-chart service in `values.yaml`, set `forwardAuth: true` on it (creates `<service>-authentik`
+in its namespace) and add the `ExtensionRef` filter to its HTTPRoute, as done for Longhorn and the Traefik dashboard.
+
+## Argo CD SSO
+
+Argo CD logs in through authentik's OIDC application `argocd` (public client with PKCE, so there is no client secret).
+Roles come from authentik groups:
+
+```yaml
+sso:
+  argocd:
+    adminGroups: [admins]      # role:admin
+    readonlyGroups: [devs]     # role:readonly
+```
+
+Anyone else can log in but sees nothing (`policy.default` is empty). CLI: `argocd login argocd.<baseDomain> --sso`.
+The local `admin` account stays enabled as break-glass (`argocd-initial-admin-secret`).
+
+`argocd-server` fetches `https://<sso.host>/application/o/argocd/.well-known/openid-configuration` from inside the
+cluster, so that host must resolve from pods and serve a trusted certificate. With the local `infra.localhost` setup it
+does neither, so SSO only works in production; use the admin account locally.
+

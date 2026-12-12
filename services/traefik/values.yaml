@@ -76,7 +76,13 @@ extraObjects:
       hostnames:
         - traefik.{{ .Values.global.baseDomain }}
       rules:
-        - backendRefs:
+        - filters:
+            - type: ExtensionRef
+              extensionRef:
+                group: traefik.io
+                kind: Middleware
+                name: traefik-authentik  # values.yaml services.traefik.forwardAuth
+          backendRefs:
             - group: traefik.io
               kind: TraefikService
               name: api@internal

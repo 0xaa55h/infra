@@ -1,8 +1,14 @@
+# SSO (oidc.config) and RBAC (policy.csv) live in the root values.yaml services.argocd.helmValues:
+# the chart only templates `url`, and the issuer depends on global.baseDomain / sso.host.
 configs:
   params:
     # TLS is terminated at the Traefik Gateway; argocd-server serves plain HTTP behind it.
     server.insecure: true
   cm:
+    # Public URL: base for the SSO redirect URIs. The chart runs `url` through tpl.
+    url: https://argocd.{{ .Values.global.baseDomain }}
+    # Local admin stays as break-glass: `kubectl -n argocd get secret argocd-initial-admin-secret`.
+    admin.enabled: true
     resource.customizations.health.argoproj.io_Application: |
       hs = { status = "Healthy", message = "" }
       local ann = obj.metadata.annotations

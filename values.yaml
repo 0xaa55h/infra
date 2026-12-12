@@ -8,15 +8,23 @@ rbac:
   groups: []
   users: []
 
-# Authentik login sources users can link in User settings -> Connected services. Allowed: github, google.
-# Each enabled source needs Bitwarden secrets authentik-<source>-client-id / -client-secret (see README).
 sso:
+  # Public authentik host: login page, OIDC issuers (https://<host>/application/o/<app>/), forward-auth round-trip.
+  # Default id.<baseDomain>.
+  host: ""
+  # Login sources users can link in User settings -> Connected services. Allowed: github, google.
+  # Each enabled source needs Bitwarden secrets authentik-<source>-client-id / -client-secret (see README).
   sources: []
-  # Domain-mode forward auth (Traefik middleware from lib/authentik-forward-auth). Defaults:
-  # host = id.<baseDomain> (login round-trip), cookieDomain = <baseDomain> (apps it covers).
-  forwardAuth: {}
-  #   host: id.example.com
-  #   cookieDomain: example.com
+  # Domain-mode forward auth (Traefik middleware from lib/authentik-forward-auth).
+  forwardAuth:
+    cookieDomain: ""  # hosts the login session covers; default <baseDomain>
+    # authentik groups (rbac.groups names) allowed through the gate, for every protected app.
+    # Empty = any authentik user, including linked GitHub/Google accounts.
+    allowedGroups: []
+  # Argo CD roles for authentik groups (rbac.groups names). Users outside these groups can log in but see nothing.
+  argocd:
+    adminGroups: []
+    readonlyGroups: []
 
 services:
   argocd:
@@ -26,8 +34,29 @@ services:
     chart: argo-cd
     version: 10.20.9
     noFinalizer: true
+    # Rendered by the root chart (tpl), so it can use root values; merged over services/argocd/values.yaml.
+    helmValues:
+      configs:
+        cm:
+          oidc.config: |
+            name: authentik
+            issuer: https://{{ .Values.sso.host | default (printf "id.%s" .Values.global.baseDomain) }}/application/o/argocd/
+            clientID: argocd
+            enablePKCEAuthentication: true
+            requestedScopes: ["openid", "profile", "email", "offline_access"]
+            refreshTokenThreshold: 2m
+        rbac:
+          policy.default: ""
+          policy.csv: |
+            {{- range .Values.sso.argocd.adminGroups }}
+            g, {{ . }}, role:admin
+            {{- end }}
+            {{- range .Values.sso.argocd.readonlyGroups }}
+            g, {{ . }}, role:readonly
+            {{- end }}
   longhorn:
     wave: -7
+    forwardAuth: true
     helmRepo: https://charts.longhorn.io
     namespace: longhorn-system
     chart: longhorn
@@ -62,6 +91,7 @@ services:
     waitForReady: true
   traefik:
     wave: -2
+    forwardAuth: true
     namespace: networking
     helmRepo: https://traefik.github.io/charts
     chart: traefik

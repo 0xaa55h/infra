@@ -109,7 +109,7 @@ data "authentik_certificate_key_pair" "default" {
   name = "authentik Self-signed Certificate"
 }
 
-data "authentik_property_mapping_provider_scope" "kubernetes" {
+data "authentik_property_mapping_provider_scope" "oidc" {
   managed_list = [
     "goauthentik.io/providers/oauth2/scope-openid",
     "goauthentik.io/providers/oauth2/scope-email",
@@ -125,7 +125,7 @@ resource "authentik_provider_oauth2" "kubernetes" {
   authorization_flow = data.authentik_flow.default_authorization.id
   invalidation_flow  = data.authentik_flow.default_invalidation.id
   signing_key        = data.authentik_certificate_key_pair.default.id
-  property_mappings  = data.authentik_property_mapping_provider_scope.kubernetes.ids
+  property_mappings  = data.authentik_property_mapping_provider_scope.oidc.ids
 
   include_claims_in_id_token = true
 
@@ -167,6 +167,16 @@ resource "authentik_application" "forward_auth" {
   meta_hide         = true
 }
 
+# Who may pass the forward-auth gate (all protected apps at once). With no bindings authentik lets
+# every authenticated user in, so an empty allowed_groups means "any authentik user".
+resource "authentik_policy_binding" "forward_auth_group" {
+  for_each = { for i, g in var.forward_auth.allowed_groups : g => i }
+
+  target = authentik_application.forward_auth.uuid
+  group  = authentik_group.this[each.key].id
+  order  = each.value
+}
+
 # The embedded outpost is created by authentik itself; adopt it to attach the provider.
 data "authentik_outpost" "embedded" {
   name = "authentik Embedded Outpost"
@@ -191,4 +201,34 @@ resource "authentik_outpost" "embedded" {
   lifecycle {
     prevent_destroy = true
   }
+}
+
+# ---------------------------------------------------------------------------
+# Argo CD SSO. Public client + PKCE (enablePKCEAuthentication in argocd-cm), so no client secret
+# exists anywhere; the localhost redirect is `argocd login --sso` (default --sso-port 8085).
+# Argo CD maps the `groups` claim to roles in argocd-rbac-cm (root values.yaml sso.argocd).
+# ---------------------------------------------------------------------------
+
+resource "authentik_provider_oauth2" "argocd" {
+  name               = "argocd"
+  client_id          = "argocd"
+  client_type        = "public"
+  authorization_flow = data.authentik_flow.default_authorization.id
+  invalidation_flow  = data.authentik_flow.default_invalidation.id
+  signing_key        = data.authentik_certificate_key_pair.default.id
+  property_mappings  = data.authentik_property_mapping_provider_scope.oidc.ids
+
+  allowed_redirect_uris = [
+    { matching_mode = "strict", url = "${var.argocd_url}/auth/callback" },
+    { matching_mode = "strict", url = "${var.argocd_url}/pkce/verify" },
+    { matching_mode = "strict", url = "http://localhost:8085/auth/callback" },
+  ]
+}
+
+resource "authentik_application" "argocd" {
+  name              = "Argo CD"
+  slug              = "argocd"
+  protocol_provider = authentik_provider_oauth2.argocd.id
+  meta_launch_url   = var.argocd_url
+  meta_description  = "GitOps deployments"
 }
