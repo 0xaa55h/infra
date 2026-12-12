@@ -1,8 +1,3 @@
-# Authentik users & groups from the root values.yaml `rbac` object.
-# Run by the PostSync Job in ../templates/terraform.yaml; inputs arrive as terraform.tfvars.json.
-# State lives in Secret authentik/tfstate-default-authentik-rbac, so removing a user or group from
-# values deletes it from Authentik on the next sync.
-
 terraform {
   required_version = ">= 1.6"
 
@@ -18,33 +13,6 @@ terraform {
     namespace         = "authentik"
     in_cluster_config = true
   }
-}
-
-variable "authentik_url" {
-  type = string
-}
-
-variable "authentik_token" {
-  type      = string
-  sensitive = true
-}
-
-variable "groups" {
-  type = list(object({
-    name        = string
-    displayName = string
-  }))
-  default = []
-}
-
-variable "users" {
-  type = list(object({
-    name        = string
-    displayName = string
-    email       = optional(string)
-    groups      = list(string)
-  }))
-  default = []
 }
 
 provider "authentik" {
