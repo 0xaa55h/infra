@@ -112,7 +112,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: terraform
-          image: hashicorp/terraform:1.15.9
+          image: hashicorp/terraform:1.17.3
           workingDir: /work
           command: ["/bin/sh", "-ec"]
           args:
