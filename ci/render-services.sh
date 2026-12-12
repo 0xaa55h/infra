@@ -36,6 +36,11 @@ for name in "${names[@]}"; do
   # Argo CD passes valuesObject as an extra values file (deep-merged), not --set (which would replace .global).
   global_values="$work/$name-global.yaml"
   yq "{\"global\": ((.global // {}) * (.services.\"$name\".global // {}))}" values.yaml >"$global_values"
+  # Repo-local charts additionally get the root keys listed in `inject` (mirrors templates/applications.yaml).
+  local_values="$work/$name-local.yaml"
+  yq ". as \$root | {\"global\": ((.global // {}) * (.services.\"$name\".global // {}))}
+      * ((.services.\"$name\".inject // []) | map({(.): (\$root[.] // {})}) | .[] as \$i ireduce ({}; . * \$i))" \
+    values.yaml >"$local_values"
 
   echo "==> $name"
   # Not `if ! ( ... )`: bash ignores set -e inside a subshell used as a condition.
@@ -51,7 +56,7 @@ for name in "${names[@]}"; do
         src="$work/$name-src/$path"
       fi
       if [[ "$(get helmPath)" == "true" ]]; then
-        helm template "$name" "$src" -n "$ns" -f "$global_values" >"$manifest"
+        helm template "$name" "$src" -n "$ns" -f "$local_values" >"$manifest"
       else
         manifest="$src"  # plain directory: kubeconform walks it recursively
       fi
@@ -65,6 +70,10 @@ for name in "${names[@]}"; do
       echo "    helm $helm_repo $chart@$version ${values_args[*]:-}"
       helm template "$name" "$chart" --repo "$helm_repo" --version "$version" \
         -n "$ns" "${values_args[@]}" -f "$global_values" >"$manifest"
+      if [[ "$(get localChart)" == "true" ]]; then
+        echo "    local ${values_dir:-services}/$name"
+        helm template "$name-local" "${values_dir:-services}/$name" -n "$ns" -f "$local_values" >>"$manifest"
+      fi
     fi
     kc "$manifest"
   )

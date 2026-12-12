@@ -18,6 +18,14 @@ global:
         secretKeyRef:
           name: authentik-secret-key
           key: secret-key
+    # Creates an API token for akadmin (identifier authentik-bootstrap-token) if missing, on every
+    # worker start. Used by the rbac Terraform job in the companion chart (templates/terraform.yaml).
+    - name: AUTHENTIK_BOOTSTRAP_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: authentik-terraform-token
+          key: token
+          optional: true  # authentik still starts if the OpenBao key isn't set yet
 
 postgresql:
   enabled: false

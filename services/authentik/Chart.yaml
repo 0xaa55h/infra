@@ -1,0 +1,8 @@
+# Repo-local companion to the upstream authentik chart (services.authentik.localChart).
+# Note: helm also loads ./values.yaml (the upstream chart's values) as this chart's defaults; the
+# templates here only read .Values.rbac and .Values.global, so those extra keys are inert.
+apiVersion: v2
+name: authentik-local
+description: Authentik users and groups from the root values.yaml `rbac` object, applied by a Terraform PostSync job
+type: application
+version: 0.1.0

@@ -1,0 +1,27 @@
+# Prefixes the kube-apiserver adds to OIDC claims (--oidc-username-prefix / --oidc-groups-prefix).
+# Subjects in the generated bindings are "<prefix><name>", so these must match the apiserver flags.
+oidc:
+  usernamePrefix: "oidc:"
+  groupsPrefix: "oidc:"
+
+# Overridden by the root values.yaml `rbac` object (services.cluster-rbac.inject).
+#
+# rbac:
+#   groups:
+#     - name: example-group           # Authentik group name == OIDC `groups` claim value
+#       displayName: Example group
+#       namespaces: ["default", "example"]   # ["*"] = cluster-wide (ClusterRole + ClusterRoleBinding)
+#       actions: ["get", "list"]      # verbs
+#       kinds: [""]                   # resources; empty or [""] = all ("*")
+#       apiGroups: ["*"]              # optional, default ["*"]
+#   users:
+#     - name: johndoe                 # Authentik username == OIDC username claim
+#       displayName: John Doe
+#       email: john@example.com       # optional
+#       groups: ["example-group"]     # Authentik group membership (single source of truth)
+#       namespaces: ["default", "example"]   # optional direct grants, same fields as groups
+#       actions: ["get", "list"]
+#       kinds: [""]
+rbac:
+  groups: []
+  users: []

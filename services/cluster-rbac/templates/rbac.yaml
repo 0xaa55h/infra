@@ -1,0 +1,66 @@
+{{- $subjects := list }}
+{{- range .Values.rbac.groups }}
+{{- $subjects = append $subjects (dict "kind" "Group" "prefix" $.Values.oidc.groupsPrefix "entry" .) }}
+{{- end }}
+{{- range .Values.rbac.users }}
+{{- $subjects = append $subjects (dict "kind" "User" "prefix" $.Values.oidc.usernamePrefix "entry" .) }}
+{{- end }}
+
+{{- range $subjects }}
+{{- $e := .entry }}
+{{- if and $e.namespaces $e.actions }}
+{{- $roleName := printf "cluster-rbac:%s:%s" (lower .kind) $e.name }}
+{{- $subject := dict "apiGroup" "rbac.authorization.k8s.io" "kind" .kind "name" (printf "%s%s" .prefix $e.name) }}
+{{- if has "*" $e.namespaces }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $roleName }}
+  labels:
+    {{- include "cluster-rbac.labels" $ | nindent 4 }}
+rules:
+  {{- include "cluster-rbac.rules" $e | nindent 2 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $roleName }}
+  labels:
+    {{- include "cluster-rbac.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $roleName }}
+subjects:
+  {{- list $subject | toYaml | nindent 2 }}
+{{- else }}
+{{- range $ns := $e.namespaces }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $roleName }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "cluster-rbac.labels" $ | nindent 4 }}
+rules:
+  {{- include "cluster-rbac.rules" $e | nindent 2 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $roleName }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "cluster-rbac.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $roleName }}
+subjects:
+  {{- list $subject | toYaml | nindent 2 }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

@@ -1,6 +1,10 @@
 {{- range $name, $app := .Values.services }}
 {{- if ne $app.enabled false }}
 {{- $global := mustMergeOverwrite (deepCopy ($.Values.global | default dict)) ($app.global | default dict) }}
+{{- $local := dict "global" $global }}
+{{- range $key := $app.inject | default list }}
+{{- $_ := set $local $key (index $.Values $key | default dict) }}
+{{- end }}
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -26,11 +30,8 @@ spec:
     {{- if $app.helmPath }}
     helm:
       releaseName: {{ $name }}
-      {{- with $global }}
       valuesObject:
-        global:
-          {{- toYaml . | nindent 10 }}
-      {{- end }}
+        {{- toYaml $local | nindent 8 }}
     {{- else }}
     directory:
       recurse: true
@@ -53,6 +54,16 @@ spec:
     - repoURL: {{ $.Values.repoURL }}
       targetRevision: {{ $.Values.targetRevision }}
       ref: values
+    {{- if $app.localChart }}
+    # Repo-local companion chart (services/<name>/Chart.yaml) rendered next to the upstream one.
+    - repoURL: {{ $.Values.repoURL }}
+      targetRevision: {{ $.Values.targetRevision }}
+      path: {{ $app.values | default "services" }}/{{ $name }}
+      helm:
+        releaseName: {{ $name }}-local
+        valuesObject:
+          {{- toYaml $local | nindent 10 }}
+    {{- end }}
   {{- end }}
   destination:
     server: https://kubernetes.default.svc

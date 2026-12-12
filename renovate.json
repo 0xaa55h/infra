@@ -49,6 +49,17 @@
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s+\\w+: (?<currentValue>\\S+)"
       ]
+    },
+    {
+      "customType": "regex",
+      "description": "Container images in repo-local chart templates (services/*/templates)",
+      "managerFilePatterns": [
+        "/^services/[^/]+/templates/.+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "image: (?<depName>[^:\\s]+):(?<currentValue>[^\\s@]+)"
+      ],
+      "datasourceTemplate": "docker"
     }
   ]
 }

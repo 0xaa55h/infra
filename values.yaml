@@ -4,6 +4,10 @@ global:
   baseDomain: infra.localhost
   environment: local
 
+rbac:
+  groups: []
+  users: []
+
 services:
   argocd:
     wave: -9
@@ -71,3 +75,10 @@ services:
     chart: authentik
     waitForReady: true
     version: 2026.8.7
+    localChart: true
+    inject: [rbac]
+  cluster-rbac:
+    namespace: kube-system
+    path: services/cluster-rbac
+    helmPath: true
+    inject: [rbac]

@@ -1,0 +1,172 @@
+{{- /* Desired state for terraform/main.tf, rendered from the root values.yaml `rbac` object. */}}
+{{- $groupNames := list }}
+{{- $groups := list }}
+{{- range .Values.rbac.groups }}
+{{- $groupNames = append $groupNames .name }}
+{{- $groups = append $groups (dict "name" .name "displayName" (.displayName | default .name)) }}
+{{- end }}
+{{- $users := list }}
+{{- range .Values.rbac.users }}
+{{- $user := . }}
+{{- range .groups | default list }}
+{{- if not (has . $groupNames) }}
+{{- fail (printf "rbac.users[%s].groups: unknown group %q (not in rbac.groups)" $user.name .) }}
+{{- end }}
+{{- end }}
+{{- $u := dict "name" .name "displayName" (.displayName | default .name) "groups" (.groups | default list) }}
+{{- with .email }}{{ $_ := set $u "email" . }}{{ end }}
+{{- $users = append $users $u }}
+{{- end }}
+{{- $labels := dict "app.kubernetes.io/managed-by" .Release.Service "app.kubernetes.io/part-of" "authentik" "app.kubernetes.io/component" "rbac-terraform" }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authentik-rbac-terraform
+  labels:
+    {{- toYaml $labels | nindent 4 }}
+data:
+  main.tf: |
+    {{- .Files.Get "terraform/main.tf" | nindent 4 }}
+  .terraform.lock.hcl: |
+    {{- .Files.Get "terraform/.terraform.lock.hcl" | nindent 4 }}
+  terraform.tfvars.json: |
+    {{- dict "groups" $groups "users" $users | toPrettyJson | nindent 4 }}
+---
+# API token for akadmin; the same value is handed to authentik as AUTHENTIK_BOOTSTRAP_TOKEN (values.yaml).
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: authentik-terraform-token
+  labels:
+    {{- toYaml $labels | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: openbao
+  target:
+    name: authentik-terraform-token
+  data:
+    - secretKey: token
+      remoteRef:
+        key: authentik
+        property: terraform-token
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: authentik-rbac-terraform
+  labels:
+    {{- toYaml $labels | nindent 4 }}
+---
+# Terraform kubernetes backend: state in Secret tfstate-default-authentik-rbac, lock in a Lease.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: authentik-rbac-terraform
+  labels:
+    {{- toYaml $labels | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list", "create", "update", "patch", "delete"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "list", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: authentik-rbac-terraform
+  labels:
+    {{- toYaml $labels | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: authentik-rbac-terraform
+subjects:
+  - kind: ServiceAccount
+    name: authentik-rbac-terraform
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: authentik-rbac-terraform
+  labels:
+    {{- toYaml $labels | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    # Keep the finished Job (and its logs) until the next sync replaces it.
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  # Retries cover authentik still creating the bootstrap token right after a fresh install.
+  backoffLimit: 4
+  template:
+    metadata:
+      labels:
+        {{- toYaml $labels | nindent 8 }}
+      annotations:
+        checksum/config: {{ dict "groups" $groups "users" $users | toJson | sha256sum }}
+    spec:
+      serviceAccountName: authentik-rbac-terraform
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: terraform
+          image: hashicorp/terraform:1.15.9
+          workingDir: /work
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              cp /config/main.tf /config/.terraform.lock.hcl /config/terraform.tfvars.json /work/
+              terraform init -input=false -lockfile=readonly
+              terraform apply -input=false -auto-approve
+          env:
+            - name: HOME
+              value: /work
+            - name: TF_IN_AUTOMATION
+              value: "true"
+            - name: TF_VAR_authentik_url
+              value: http://authentik-server.{{ .Release.Namespace }}.svc
+            - name: TF_VAR_authentik_token
+              valueFrom:
+                secretKeyRef:
+                  name: authentik-terraform-token
+                  key: token
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: work
+              mountPath: /work
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: authentik-rbac-terraform
+        - name: work
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}

@@ -95,7 +95,8 @@ List of secrets in OpenBao required to operate.
 - `secret/cloudflare api-token` - Only for production use. Cloudflare certificate zone key.
 - `secret/authentik secret-key` - Authentik secret key (signs cookies/tokens). Generate with `openssl rand -base64 60 | tr -d '\n'`; changing it logs everyone out.
 - `secret/authentik postgresql-password` - Password for the `authentik` role in the CNPG `authentik-postgresql` cluster.
+- `secret/authentik terraform-token` - API token for `akadmin` (created by Authentik as its bootstrap token). Used by the PostSync Terraform job that manages users/groups from `values.yaml` `rbac`. Generate with `openssl rand -hex 32`.
 
 > [!NOTE]
-> `bao kv put` replaces the whole entry, so write both Authentik keys at once:
-> `bao kv put secret/authentik secret-key=<key> postgresql-password=<password>`
+> `bao kv put` replaces the whole entry, so write all Authentik keys at once:
+> `bao kv put secret/authentik secret-key=<key> postgresql-password=<password> terraform-token=<token>`

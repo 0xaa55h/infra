@@ -27,7 +27,7 @@ broken="$(yq ea '[
       or (.spec.sources and ([.spec.sources[] | select(
         ((.repoURL // "") == "")
         or ((.targetRevision // "") == "")
-        or (((.ref // "") == "") and ((.chart // "") == "")))] | length > 0))
+        or (((.ref // "") == "") and ((.chart // "") == "") and ((.path // "") == "")))] | length > 0))
     )
   | .metadata.name
 ] | .[]' "$out")"

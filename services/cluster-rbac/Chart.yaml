@@ -1,0 +1,5 @@
+apiVersion: v2
+name: cluster-rbac
+description: Kubernetes RBAC for OIDC users and groups, driven by the root values.yaml `rbac` object
+type: application
+version: 0.1.0
