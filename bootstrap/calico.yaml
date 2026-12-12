@@ -10,7 +10,7 @@ spec:
   bootstrap: true
   repo: https://docs.tigera.io/calico/charts
   chart: tigera-operator
-  version: v3.33.0
+  version: v3.33.1
   targetNamespace: tigera-operator
   createNamespace: true
   valuesContent: |-
