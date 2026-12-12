@@ -33,28 +33,6 @@ data:
   terraform.tfvars.json: |
     {{- dict "groups" $groups "users" $users | toPrettyJson | nindent 4 }}
 ---
-# API token for akadmin; the same value is handed to authentik as AUTHENTIK_BOOTSTRAP_TOKEN (values.yaml).
-apiVersion: external-secrets.io/v1
-kind: ExternalSecret
-metadata:
-  name: authentik-terraform-token
-  labels:
-    {{- toYaml $labels | nindent 4 }}
-  annotations:
-    argocd.argoproj.io/sync-wave: "-2"
-spec:
-  refreshInterval: 1h
-  secretStoreRef:
-    kind: ClusterSecretStore
-    name: openbao
-  target:
-    name: authentik-terraform-token
-  data:
-    - secretKey: token
-      remoteRef:
-        key: authentik
-        property: terraform-token
----
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -141,8 +119,8 @@ spec:
             - name: TF_VAR_authentik_token
               valueFrom:
                 secretKeyRef:
-                  name: authentik-terraform-token
-                  key: token
+                  name: authentik-secrets  # templates/external-secret.yaml
+                  key: bootstrap-token
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

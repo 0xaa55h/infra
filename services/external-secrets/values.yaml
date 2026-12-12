@@ -1,0 +1,105 @@
+bitwarden:
+  organizationId: ""
+  projectId: ""
+  apiURL: https://api.bitwarden.com
+  identityURL: https://identity.bitwarden.com
+
+bitwarden-sdk-server:
+  enabled: true
+
+extraObjects:
+  - apiVersion: cert-manager.io/v1
+    kind: Issuer
+    metadata:
+      name: bitwarden-selfsigned
+    spec:
+      selfSigned: {}
+  - apiVersion: cert-manager.io/v1
+    kind: Certificate
+    metadata:
+      name: bitwarden-ca
+    spec:
+      isCA: true
+      commonName: bitwarden-sdk-server CA
+      secretName: bitwarden-ca
+      duration: 87600h
+      privateKey:
+        algorithm: ECDSA
+        size: 256
+      issuerRef:
+        name: bitwarden-selfsigned
+        kind: Issuer
+  - apiVersion: cert-manager.io/v1
+    kind: Issuer
+    metadata:
+      name: bitwarden-ca
+    spec:
+      ca:
+        secretName: bitwarden-ca
+  - apiVersion: cert-manager.io/v1
+    kind: Certificate
+    metadata:
+      name: bitwarden-tls-certs
+    spec:
+      secretName: bitwarden-tls-certs
+      dnsNames:
+        - bitwarden-sdk-server
+        - bitwarden-sdk-server.external-secrets.svc
+        - bitwarden-sdk-server.external-secrets.svc.cluster.local
+      privateKey:
+        algorithm: ECDSA
+        size: 256
+      issuerRef:
+        name: bitwarden-ca
+        kind: Issuer
+
+  - apiVersion: external-secrets.io/v1
+    kind: ClusterSecretStore
+    metadata:
+      name: bitwarden
+      annotations:
+        argocd.argoproj.io/sync-wave: "1"
+        argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+    spec:
+      provider:
+        bitwardensecretsmanager:
+          organizationID: "{{ .Values.bitwarden.organizationId }}"
+          projectID: "{{ .Values.bitwarden.projectId }}"
+          apiURL: "{{ .Values.bitwarden.apiURL }}"
+          identityURL: "{{ .Values.bitwarden.identityURL }}"
+          bitwardenServerSDKURL: https://bitwarden-sdk-server.external-secrets.svc.cluster.local:9998
+          caProvider:
+            type: Secret
+            name: bitwarden-tls-certs
+            namespace: external-secrets
+            key: ca.crt
+          auth:
+            secretRef:
+              # Machine account access token, created by bootstrap/bitwarden-token.sh.
+              credentials:
+                name: bw-auth-token
+                namespace: external-secrets
+                key: token
+
+  - |
+    {{- if ne .Values.global.environment "local" }}
+    apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: cloudflare-api-token
+      namespace: networking
+      annotations:
+        argocd.argoproj.io/sync-wave: "1"
+        argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+    spec:
+      refreshInterval: 1h
+      secretStoreRef:
+        kind: ClusterSecretStore
+        name: bitwarden
+      target:
+        name: cloudflare-api-token-secret
+      data:
+        - secretKey: api-token
+          remoteRef:
+            key: cloudflare-api-token
+    {{- end }}

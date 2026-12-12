@@ -1,3 +1,0 @@
-# Default sane config, will be overriden by root helm chart as soon as it reaches it.
-global:
-  environment: local

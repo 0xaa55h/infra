@@ -3,6 +3,6 @@
 # templates here only read .Values.rbac and .Values.global, so those extra keys are inert.
 apiVersion: v2
 name: authentik-local
-description: Authentik users and groups from the root values.yaml `rbac` object, applied by a Terraform PostSync job
+description: Authentik secrets (Bitwarden) plus users and groups from the root values.yaml `rbac` object, applied by a Terraform PostSync job
 type: application
 version: 0.1.0

@@ -22,12 +22,13 @@ services:
     namespace: longhorn-system
     chart: longhorn
     version: 1.13.0
-  openbao:
-    wave: -5
-    namespace: openbao
-    helmRepo: https://openbao.github.io/openbao-helm
-    chart: openbao
-    version: 0.30.8
+  cert-manager:
+    wave: -6
+    helmRepo: https://charts.jetstack.io
+    namespace: networking
+    chart: cert-manager
+    version: 1.21.3
+    waitForReady: true
   external-secrets:
     wave: -5
     namespace: external-secrets
@@ -35,11 +36,6 @@ services:
     chart: external-secrets
     version: 2.15.0
     waitForReady: true
-  secret-wiring:
-    wave: -4
-    namespace: networking
-    path: services/secret-wiring
-    helmPath: true
   cnpg:
     wave: -4
     namespace: cnpg
@@ -53,13 +49,6 @@ services:
     repoURL: https://github.com/kubernetes-sigs/gateway-api.git
     version: v1.7.0
     path: config/crd/standard
-    waitForReady: true
-  cert-manager:
-    wave: -2
-    helmRepo: https://charts.jetstack.io
-    namespace: networking
-    chart: cert-manager
-    version: 1.21.3
     waitForReady: true
   traefik:
     wave: -2

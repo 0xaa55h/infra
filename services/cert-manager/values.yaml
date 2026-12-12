@@ -3,6 +3,8 @@ crds:
   keep: true
 
 # cert-manager renders each item with `tpl`, so items must be strings.
+# The core-domain-cert Certificate lives in services/traefik: in production it needs the Cloudflare token
+# from External Secrets, which syncs after this app (this app must be healthy first, see values.yaml waves).
 extraObjects:
   - |
     {{- if eq .Values.global.environment "local" }}
@@ -68,21 +70,3 @@ extraObjects:
                   name: cloudflare-api-token-secret
                   key: api-token
     {{- end }}
-    ---
-    apiVersion: cert-manager.io/v1
-    kind: Certificate
-    metadata:
-      name: core-domain-cert
-      annotations:
-        # after networking-issuer (wave 1 acme / wave 2 local CA)
-        argocd.argoproj.io/sync-wave: "2"
-    spec:
-      secretName: core-domain-tls
-      dnsNames:
-        - "{{ .Values.global.baseDomain }}"
-        - "*.{{ .Values.global.baseDomain }}"
-        - "*.apps.{{ .Values.global.baseDomain }}"
-        - "*.svc.{{ .Values.global.baseDomain }}"
-      issuerRef:
-        name: networking-issuer
-        kind: ClusterIssuer
