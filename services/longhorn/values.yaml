@@ -1,3 +1,9 @@
+# The pre-upgrade check is a helm pre-upgrade hook, which Argo CD runs as a PreSync hook: before anything else
+# exists, using a ServiceAccount the same sync is supposed to create. It never starts, so the sync never applies
+# the CRDs. Longhorn's docs: disable it for Argo CD / GitOps installs.
+preUpgradeChecker:
+  jobEnabled: false
+
 extraObjects:
   - apiVersion: gateway.networking.k8s.io/v1
     kind: HTTPRoute
