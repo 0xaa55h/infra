@@ -24,7 +24,7 @@ services:
     namespace: argocd
     helmRepo: https://argoproj.github.io/argo-helm
     chart: argo-cd
-    version: 10.20.0
+    version: 10.20.9
     noFinalizer: true
   longhorn:
     wave: -7
