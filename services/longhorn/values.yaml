@@ -4,6 +4,13 @@
 preUpgradeChecker:
   jobEnabled: false
 
+# Single-node cluster: Longhorn's default of 3 replicas leaves 2 unschedulable, so every volume runs degraded
+# and the first attach waits for replicas that can never be placed. Raise both when adding nodes.
+persistence:
+  defaultClassReplicaCount: 1
+defaultSettings:
+  defaultReplicaCount: '{"v1":"1","v2":"1"}'
+
 extraObjects:
   - apiVersion: gateway.networking.k8s.io/v1
     kind: HTTPRoute
