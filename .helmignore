@@ -20,4 +20,5 @@
 bootstrap/
 services/
 apps/
+lib/
 README.md

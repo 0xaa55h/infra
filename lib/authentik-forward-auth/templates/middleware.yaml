@@ -1,0 +1,18 @@
+{{- if .Values.enabled }}
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include "authentik-forward-auth.name" . }}
+  labels:
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: authentik-forward-auth
+spec:
+  forwardAuth:
+    address: {{ .Values.address }}
+    # Traefik builds X-Forwarded-Host/Uri/Proto/Method from the real request. Trusting client-sent
+    # values would let a caller make authentik evaluate (and redirect to) a host/path of its choosing.
+    trustForwardHeader: false
+    authResponseHeaders:
+      {{- toYaml .Values.authResponseHeaders | nindent 6 }}
+{{- end }}

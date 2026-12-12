@@ -47,3 +47,148 @@ resource "authentik_user" "this" {
     managedBy = "infra-rbac"
   })
 }
+
+locals {
+  oauth_source_meta = {
+    github = { name = "GitHub", client_id = var.github_client_id, client_secret = var.github_client_secret }
+    google = { name = "Google", client_id = var.google_client_id, client_secret = var.google_client_secret }
+  }
+  oauth_sources = { for s in var.oauth_sources : s => local.oauth_source_meta[s] }
+}
+
+data "authentik_flow" "default_source_authentication" {
+  slug = "default-source-authentication"
+}
+
+resource "authentik_source_oauth" "this" {
+  for_each = local.oauth_sources
+
+  name                = each.value.name
+  slug                = each.key
+  provider_type       = each.key
+  consumer_key        = each.value.client_id
+  consumer_secret     = each.value.client_secret
+  authentication_flow = data.authentik_flow.default_source_authentication.id
+  user_matching_mode  = "identifier"
+
+  lifecycle {
+    precondition {
+      condition     = each.value.client_id != "" && each.value.client_secret != ""
+      error_message = "OAuth source ${each.key} is enabled but its client id/secret is empty."
+    }
+  }
+}
+data "authentik_stage" "default_identification" {
+  name = "default-authentication-identification"
+}
+
+import {
+  to = authentik_stage_identification.default
+  id = data.authentik_stage.default_identification.id
+}
+
+resource "authentik_stage_identification" "default" {
+  name        = "default-authentication-identification"
+  user_fields = ["email", "username"]
+  sources     = [for s in authentik_source_oauth.this : s.uuid]
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+data "authentik_flow" "default_authorization" {
+  slug = "default-provider-authorization-implicit-consent"
+}
+
+data "authentik_flow" "default_invalidation" {
+  slug = "default-provider-invalidation-flow"
+}
+
+data "authentik_certificate_key_pair" "default" {
+  name = "authentik Self-signed Certificate"
+}
+
+data "authentik_property_mapping_provider_scope" "kubernetes" {
+  managed_list = [
+    "goauthentik.io/providers/oauth2/scope-openid",
+    "goauthentik.io/providers/oauth2/scope-email",
+    "goauthentik.io/providers/oauth2/scope-profile", # includes the `groups` claim
+    "goauthentik.io/providers/oauth2/scope-offline_access",
+  ]
+}
+
+resource "authentik_provider_oauth2" "kubernetes" {
+  name               = "kubernetes"
+  client_id          = "kubernetes"
+  client_type        = "public"
+  authorization_flow = data.authentik_flow.default_authorization.id
+  invalidation_flow  = data.authentik_flow.default_invalidation.id
+  signing_key        = data.authentik_certificate_key_pair.default.id
+  property_mappings  = data.authentik_property_mapping_provider_scope.kubernetes.ids
+
+  include_claims_in_id_token = true
+
+  allowed_redirect_uris = [
+    { matching_mode = "strict", url = "http://localhost:8000" },
+    { matching_mode = "strict", url = "http://localhost:18000" },
+  ]
+}
+
+resource "authentik_application" "kubernetes" {
+  name              = "Kubernetes"
+  slug              = "kubernetes"
+  protocol_provider = authentik_provider_oauth2.kubernetes.id
+  meta_description  = "kubectl access via kubelogin"
+  meta_hide         = true
+}
+
+# ---------------------------------------------------------------------------
+# Forward auth (Traefik ForwardAuth -> embedded outpost), domain mode.
+# One provider covers every host under cookie_domain: the login round-trip happens on
+# external_host and the session cookie is set for the whole domain. Apps opt in by
+# attaching the Middleware from lib/authentik-forward-auth to their HTTPRoute.
+# ---------------------------------------------------------------------------
+
+resource "authentik_provider_proxy" "forward_auth" {
+  name               = "forward-auth"
+  mode               = "forward_domain"
+  external_host      = var.forward_auth.external_host
+  cookie_domain      = var.forward_auth.cookie_domain
+  authorization_flow = data.authentik_flow.default_authorization.id
+  invalidation_flow  = data.authentik_flow.default_invalidation.id
+}
+
+resource "authentik_application" "forward_auth" {
+  name              = "Forward auth"
+  slug              = "forward-auth"
+  protocol_provider = authentik_provider_proxy.forward_auth.id
+  meta_description  = "Login gate for apps behind the Traefik authentik middleware"
+  meta_hide         = true
+}
+
+# The embedded outpost is created by authentik itself; adopt it to attach the provider.
+data "authentik_outpost" "embedded" {
+  name = "authentik Embedded Outpost"
+}
+
+import {
+  to = authentik_outpost.embedded
+  id = data.authentik_outpost.embedded.id
+}
+
+resource "authentik_outpost" "embedded" {
+  name               = "authentik Embedded Outpost"
+  type               = "proxy"
+  protocol_providers = [authentik_provider_proxy.forward_auth.id]
+  # Unset keys fall back to authentik's defaults. authentik_host must be the public URL,
+  # otherwise the embedded outpost redirects browsers to its internal address.
+  config = jsonencode({
+    authentik_host = var.forward_auth.external_host
+    log_level      = "info"
+  })
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}

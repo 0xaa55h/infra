@@ -17,6 +17,17 @@
 {{- with .email }}{{ $_ := set $u "email" . }}{{ end }}
 {{- $users = append $users $u }}
 {{- end }}
+{{- $sources := (.Values.sso | default dict).sources | default list }}
+{{- range $sources }}
+{{- if not (has . (list "github" "google")) }}
+{{- fail (printf "sso.sources: unsupported source %q (allowed: github, google)" .) }}
+{{- end }}
+{{- end }}
+{{- $fa := (.Values.sso | default dict).forwardAuth | default dict }}
+{{- $forwardAuth := dict
+      "external_host" (printf "https://%s" ($fa.host | default (printf "id.%s" .Values.global.baseDomain)))
+      "cookie_domain" ($fa.cookieDomain | default .Values.global.baseDomain) }}
+{{- $tfvars := dict "groups" $groups "users" $users "oauth_sources" $sources "forward_auth" $forwardAuth }}
 {{- $labels := dict "app.kubernetes.io/managed-by" .Release.Service "app.kubernetes.io/part-of" "authentik" "app.kubernetes.io/component" "rbac-terraform" }}
 ---
 apiVersion: v1
@@ -31,7 +42,7 @@ data:
   .terraform.lock.hcl: |
     {{- .Files.Get "terraform/.terraform.lock.hcl" | nindent 4 }}
   terraform.tfvars.json: |
-    {{- dict "groups" $groups "users" $users | toPrettyJson | nindent 4 }}
+    {{- $tfvars | toPrettyJson | nindent 4 }}
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -88,7 +99,7 @@ spec:
       labels:
         {{- toYaml $labels | nindent 8 }}
       annotations:
-        checksum/config: {{ dict "groups" $groups "users" $users | toJson | sha256sum }}
+        checksum/config: {{ list $tfvars (.Files.Get "terraform/main.tf") | toJson | sha256sum }}
     spec:
       serviceAccountName: authentik-rbac-terraform
       restartPolicy: Never
@@ -121,6 +132,18 @@ spec:
                 secretKeyRef:
                   name: authentik-secrets  # templates/external-secret.yaml
                   key: bootstrap-token
+            {{- range $sources }}
+            - name: TF_VAR_{{ . }}_client_id
+              valueFrom:
+                secretKeyRef:
+                  name: authentik-oauth-sources  # templates/external-secret.yaml
+                  key: {{ . }}-client-id
+            - name: TF_VAR_{{ . }}_client_secret
+              valueFrom:
+                secretKeyRef:
+                  name: authentik-oauth-sources
+                  key: {{ . }}-client-secret
+            {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

@@ -71,6 +71,8 @@ certificate is issued by cert-manager from a private CA. All of it is in `servic
 | `cloudflare-api-token` | `networking/cloudflare-api-token-secret` `api-token` | production only (`global.environment` ≠ `local`) | Cloudflare API token with Zone:DNS:Edit + Zone:Zone:Read, used by cert-manager for DNS-01. |
 | `authentik-secret-key` | `authentik/authentik-secrets` `secret-key` | yes | Authentik secret key (signs cookies/tokens). `openssl rand -base64 60 \| tr -d '\n'`. Changing it logs everyone out. |
 | `authentik-bootstrap-token` | `authentik/authentik-secrets` `bootstrap-token` | yes | API token authentik creates for `akadmin` (`AUTHENTIK_BOOTSTRAP_TOKEN`); used by the PostSync Terraform job that manages users/groups from `values.yaml` `rbac`. `openssl rand -hex 32`. |
+| `authentik-github-client-id` / `authentik-github-client-secret` | `authentik/authentik-oauth-sources` `github-client-id` / `github-client-secret` | only if `github` is in `sso.sources` | GitHub OAuth app credentials, see [Login with GitHub / Google](#login-with-github--google). |
+| `authentik-google-client-id` / `authentik-google-client-secret` | `authentik/authentik-oauth-sources` `google-client-id` / `google-client-secret` | only if `google` is in `sso.sources` | Google OAuth client credentials, see [Login with GitHub / Google](#login-with-github--google). |
 
 Not in Bitwarden:
 - **Bitwarden access token** - bootstrap secret, see step 1.2.
@@ -87,3 +89,54 @@ BWS_ACCESS_TOKEN=<new token> bootstrap/bitwarden-token.sh
 ```
 
 Revoke the old token in Bitwarden afterwards.
+
+## Login with GitHub / Google
+
+Authentik can offer GitHub and Google as login sources. Users link them to their existing (Terraform-managed) account under
+**User settings → Connected services**, after which the button on the login page signs them in. Unlinked GitHub/Google
+accounts are rejected: there is no enrollment flow and accounts are never matched by email or username.
+
+1. Create the OAuth app with callback URL `https://auth.svc.<baseDomain>/source/oauth/callback/<source>/`:
+   - GitHub: *Settings → Developer settings → OAuth Apps*, callback `.../callback/github/`.
+   - Google: *Google Cloud console → APIs & Services → Credentials → OAuth client ID* (type *Web application*), redirect URI `.../callback/google/`.
+2. Add `authentik-<source>-client-id` and `authentik-<source>-client-secret` to Bitwarden (see [Secrets](#2-required-secrets)).
+3. Enable it in the root `values.yaml`:
+
+   ```yaml
+   sso:
+     sources: [github, google]
+   ```
+
+## Kubernetes OIDC client
+
+Authentik has an OIDC application `kubernetes` (public client, for [kubelogin](https://github.com/int128/kubelogin)) with issuer
+`https://auth.svc.<baseDomain>/application/o/kubernetes/`. Its tokens carry `preferred_username` and `groups`, which
+`services/cluster-rbac` binds as `oidc:<name>`.
+
+
+## Protecting apps with authentik (forward auth)
+
+Domain-mode forward auth: one authentik proxy provider (`forward-auth`, attached to the embedded outpost) covers every
+host under `sso.forwardAuth.cookieDomain` (default `<baseDomain>`). Unauthenticated requests are redirected to
+`sso.forwardAuth.host` (default `id.<baseDomain>`) and sent back to the original URL after login.
+
+Add `lib/authentik-forward-auth` as a dependency of the app chart. It creates a Traefik `Middleware` named
+`<release>-authentik` in the release namespace (Gateway API `ExtensionRef` filters can't cross namespaces):
+
+```yaml
+# apps/<app>/Chart.yaml
+dependencies:
+  - name: authentik-forward-auth
+    version: 0.1.0
+    repository: file://../../lib/authentik-forward-auth
+```
+
+```yaml
+# HTTPRoute rule
+filters:
+  {{- include "authentik-forward-auth.filters" . | nindent 4 }}
+```
+
+Only routes with the filter are protected; the same app can have public routes without it. Apps reading
+`X-authentik-*` headers must only be reachable through protected routes: a public route to the same backend would
+let clients send those headers themselves.

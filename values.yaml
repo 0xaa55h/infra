@@ -8,6 +8,16 @@ rbac:
   groups: []
   users: []
 
+# Authentik login sources users can link in User settings -> Connected services. Allowed: github, google.
+# Each enabled source needs Bitwarden secrets authentik-<source>-client-id / -client-secret (see README).
+sso:
+  sources: []
+  # Domain-mode forward auth (Traefik middleware from lib/authentik-forward-auth). Defaults:
+  # host = id.<baseDomain> (login round-trip), cookieDomain = <baseDomain> (apps it covers).
+  forwardAuth: {}
+  #   host: id.example.com
+  #   cookieDomain: example.com
+
 services:
   argocd:
     wave: -9
@@ -65,7 +75,7 @@ services:
     waitForReady: true
     version: 2026.8.7
     localChart: true
-    inject: [rbac]
+    inject: [rbac, sso]
   cluster-rbac:
     namespace: kube-system
     path: services/cluster-rbac

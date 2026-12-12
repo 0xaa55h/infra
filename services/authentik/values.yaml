@@ -33,6 +33,7 @@ server:
       enabled: true
       hostnames:
         - auth.svc.{{ .Values.global.baseDomain }}
+        - id.{{ .Values.global.baseDomain }}
       parentRefs:
         - name: traefik-gateway
           namespace: networking

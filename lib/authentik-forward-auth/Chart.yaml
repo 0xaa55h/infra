@@ -1,0 +1,15 @@
+# Add as a dependency of an app chart to protect its HTTPRoutes with authentik (domain-mode forward auth,
+# provider managed in services/authentik/terraform). Renders one Traefik Middleware in the release namespace,
+# because Gateway API ExtensionRef filters can only reference objects in the route's own namespace.
+#
+#   dependencies:
+#     - name: authentik-forward-auth
+#       version: 0.1.0
+#       repository: file://../../lib/authentik-forward-auth
+#
+# Then in an HTTPRoute rule:   filters: {{- include "authentik-forward-auth.filters" . | nindent 8 }}
+apiVersion: v2
+name: authentik-forward-auth
+description: Traefik ForwardAuth Middleware for authentik plus an HTTPRoute filter helper
+type: application
+version: 0.1.0
