@@ -60,7 +60,7 @@ services:
     helmRepo: https://charts.longhorn.io
     namespace: longhorn-system
     chart: longhorn
-    version: 1.13.0
+    version: 1.13.1
   cert-manager:
     wave: -6
     helmRepo: https://charts.jetstack.io
