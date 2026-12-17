@@ -66,7 +66,7 @@ services:
     helmRepo: https://charts.jetstack.io
     namespace: networking
     chart: cert-manager
-    version: 1.21.3
+    version: v1.22.0
     waitForReady: true
   external-secrets:
     wave: -5
