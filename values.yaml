@@ -73,7 +73,7 @@ services:
     namespace: external-secrets
     helmRepo: https://charts.external-secrets.io
     chart: external-secrets
-    version: 2.15.0
+    version: 3.0.0
     waitForReady: true
   cnpg:
     wave: -4
