@@ -103,7 +103,7 @@ services:
     namespace: authentik
     chart: authentik
     waitForReady: true
-    version: 2026.11.0
+    version: 2026.11.1
     localChart: true
     inject: [rbac, sso]
   cluster-rbac:
