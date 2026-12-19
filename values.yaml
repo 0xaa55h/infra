@@ -86,7 +86,7 @@ services:
     wave: -3
     namespace: networking
     repoURL: https://github.com/kubernetes-sigs/gateway-api.git
-    version: v1.7.0
+    version: v1.7.1
     path: config/crd/standard
     waitForReady: true
   traefik:
