@@ -32,7 +32,7 @@ services:
     namespace: argocd
     helmRepo: https://argoproj.github.io/argo-helm
     chart: argo-cd
-    version: 10.20.9
+    version: 10.20.14
     noFinalizer: true
     # Rendered by the root chart (tpl), so it can use root values; merged over services/argocd/values.yaml.
     helmValues:
