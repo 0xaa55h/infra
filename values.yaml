@@ -95,7 +95,7 @@ services:
     namespace: networking
     helmRepo: https://traefik.github.io/charts
     chart: traefik
-    version: 43.2.0
+    version: 43.4.0
     waitForReady: true
   authentik:
     wave: -1
